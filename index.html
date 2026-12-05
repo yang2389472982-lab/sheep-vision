@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<meta name="description" content="本地解析羊了个羊地图 JSON，按层显示牌面并恢复种子对应的隐藏牌。">
+<title>羊了个羊 · 全局牌面透视</title>
+<style>
+:root{color-scheme:light;--bg:#f3f6fb;--panel:#fff;--ink:#172033;--muted:#64748b;--line:#dbe3ef;--accent:#2864dc;--good:#087f5b;--warn:#a35b08}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 8% 0%,#e7efff 0,transparent 32rem),var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+button,input{font:inherit}.wrap{width:min(1180px,calc(100% - 24px));margin:auto;padding:18px 0 48px}
+header{background:linear-gradient(120deg,#111c31,#1d3761);color:#fff;border-radius:20px;padding:24px;box-shadow:0 12px 35px #14234114}
+.eyebrow{font-size:12px;letter-spacing:.12em;color:#a9c6ff;font-weight:700}h1{font-size:clamp(25px,4vw,36px);margin:8px 0}.sub{color:#d5e0f4;line-height:1.6;font-size:14px}
+.tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.tag{font-size:12px;border:1px solid #ffffff44;border-radius:99px;padding:5px 9px;color:#e7efff}
+main{display:grid;grid-template-columns:330px minmax(0,1fr);gap:16px;margin-top:16px;align-items:start}.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 10px 30px #1423410c}
+h2{font-size:17px;margin:0 0 12px}.note{font-size:12px;color:var(--muted);line-height:1.65}.field{display:grid;gap:7px;margin:13px 0}.field label{font-size:13px;font-weight:700}
+input[type=file],input[type=text]{width:100%;border:1px solid #cbd5e1;border-radius:9px;padding:10px;background:white;min-height:42px;color:var(--ink)}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.btn{border:0;border-radius:9px;padding:10px 12px;min-height:40px;font-size:13px;font-weight:700;cursor:pointer}.primary{background:var(--accent);color:white;grid-column:1/-1}.secondary{background:#eaf0fb;color:#234579}.ghost{background:#f1f5f9;color:#334155}.btn:disabled{opacity:.4;cursor:not-allowed}
+.notice{font-size:12px;line-height:1.6;border-radius:10px;padding:10px;margin-top:12px}.info{background:#edf5ff;color:#214b83;border:1px solid #d5e7ff}.warn{background:#fff7e8;color:#854d0e;border:1px solid #f4dfb6}.status{font-size:12px;color:var(--muted);margin-top:10px;min-height:20px;overflow-wrap:anywhere}
+.right{min-width:0;display:grid;gap:16px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.stat{background:#f9fbfe;border:1px solid var(--line);border-radius:11px;padding:11px}.stat span{font-size:11px;color:var(--muted)}.stat b{display:block;font-size:22px;margin-top:4px}
+.chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}.chip{border:1px solid var(--line);background:#fafcff;border-radius:99px;padding:6px 9px;font-size:11px}
+.toolbar{display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-bottom:12px}.toolbar h2{margin:0}.toolbar select{padding:8px;border:1px solid var(--line);border-radius:8px}
+.layers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.layer{border:1px solid var(--line);border-radius:12px;padding:10px;min-width:0}.layerhead{display:flex;justify-content:space-between;font-size:12px;margin-bottom:8px}.muted{color:var(--muted)}
+.board{width:100%;position:relative;overflow:hidden;border:1px solid #cbd5e1;border-radius:8px;background-color:#edf2f7;background-image:linear-gradient(#94a3b81f 1px,transparent 1px),linear-gradient(90deg,#94a3b81f 1px,transparent 1px);background-size:5% 5%}
+.tile{position:absolute;display:flex;flex-direction:column;justify-content:center;align-items:center;overflow:hidden;padding:1px;border:1px solid #233a5c6b;border-radius:4px;background:linear-gradient(145deg,#fff,#e1eaf6);color:#18304e;cursor:pointer;line-height:1.05}
+.tile:hover,.tile.selected{z-index:5;outline:2px solid #2264d5}.tile.restored{border:2px dashed #b7791f;background:linear-gradient(145deg,#fff9e7,#f4e5b7)}
+.emoji{font-size:clamp(10px,1.5vw,17px)}.tile small{font-size:clamp(6px,.8vw,9px);font-weight:800;white-space:nowrap}
+.selected{margin-top:10px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:9px;padding:10px;font-size:12px;line-height:1.6;color:var(--muted)}
+.empty{padding:44px 12px;text-align:center;color:var(--muted);font-size:13px}.hidden{display:none!important}footer{text-align:center;font-size:11px;color:#718096;line-height:1.7;margin-top:16px}
+@media(max-width:850px){main{grid-template-columns:1fr}}@media(max-width:600px){.wrap{width:calc(100% - 14px);padding-top:7px}header{padding:18px;border-radius:15px}.panel{padding:13px}.layers{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<div class="eyebrow">SHEEP GAME · LOCAL MAP VIEWER</div>
+<h1>羊了个羊 · 全局牌面透视</h1>
+<div class="sub">导入 SheepSolver 生成的 online_data.json，或导入地图模板并提供 map_seed。在当前浏览器中还原隐藏牌面，并按层级完整展示。</div>
+<div class="tags"><span class="tag">本地浏览器处理</span><span class="tag">不上传微信 Token</span><span class="tag">手机 / 电脑适配</span></div>
+</header>
+<main>
+<aside class="panel">
+<h2>导入地图数据</h2>
+<p class="note">支持完整 online_data.json，或包含 levelData、blockTypeData 的地图模板。</p>
+<div class="field"><label for="file">地图 JSON 文件</label><input id="file" type="file" accept=".json,application/json"><span id="fileName" class="note">尚未选择文件</span></div>
+<div class="field"><label for="seed">map_seed（可选）</label><input id="seed" type="text" placeholder="[966677055,2566769024,3105553677,942957357]"><span class="note">JSON 文件已有 map_seed 时自动读取；否则输入四个整数。</span></div>
+<div class="actions">
+<button class="btn primary" id="parse">解析并显示全部层级</button>
+<button class="btn secondary" id="demo">载入示例</button>
+<button class="btn ghost" id="json" disabled>导出 JSON</button>
+<button class="btn ghost" id="csv" disabled>导出 CSV</button>
+</div>
+<div class="notice info">隐私：文件和种子仅在当前浏览器内存中处理，不上传到网站服务器，也不访问游戏服务器。</div>
+<div class="notice warn">限制：网页不会自动读取微信客户端。地图模板、随机种子和关卡必须匹配；旧版地图不保证适配当前游戏。</div>
+<div id="status" class="status" role="status">等待导入地图文件。</div>
+<p class="note">只有 map_md5 / map_seed 的启动响应而没有地图模板时，无法单独恢复牌面。请勿上传 Token、Cookie 或完整请求头。</p>
+</aside>
+<section class="right">
+<div class="panel">
+<div id="empty" class="empty">🧩<br><b>还没有地图数据</b><br>导入 JSON 后查看所有层级。</div>
+<div id="overview" class="hidden"><div id="stats" class="stats"></div><div style="margin-top:14px;font-weight:700;font-size:13px">全局牌型统计</div><div id="types" class="chips"></div></div>
+</div>
+<div class="panel">
+<div class="toolbar"><h2>地图分层透视</h2><select id="layer" disabled><option value="all">全部层级</option></select></div>
+<p class="note">各层独立展示，不会被上层遮挡。虚线边框表示由 map_seed 还原的牌。点击方块可查看详情。</p>
+<div id="layers" class="empty">导入地图后显示各层牌面。</div>
+<div id="selected" class="selected">点击任意方块，可查看牌型、层级和坐标。</div>
+</div>
+</section>
+</main>
+<footer>算法参考 SheepSolver 1.1.0 的 ShuffleHelper 与 StaticDataGenerator（AGPL-3.0）。本工具是地图 JSON 可视化原型，不自动接入微信或执行游戏点击。</footer>
+</div>
+<script>
+"use strict";
+const MASK64=(1n<<64n)-1n;
+const INFO={1:["🌱","绿草"],2:["🥕","萝卜"],3:["🌽","玉米"],4:["🪵","木头"],5:["🍴","叉子"],6:["🥬","白菜"],7:["🧶","羊毛"],8:["🖌️","刷子"],9:["✂️","剪刀"],10:["🍼","奶瓶"],11:["🪣","水桶"],12:["🧤","手套"],13:["🔔","铃铛"],14:["🔥","火堆"],15:["🧵","绳球"],16:["🌾","干草"]};
+const $=id=>document.getElementById(id);
+let inputMap=null,currentMap=null,restored=new Set(),layers=[];
+function status(msg,bad){$("status").textContent=msg;$("status").style.color=bad?"#a33b2b":"#64748b";}
+class Shuffle{
+constructor(seed){if(!Array.isArray(seed)||seed.length!==4)throw Error("map_seed 必须是四个整数。");const v=seed.map(x=>{if(!/^\d+$/.test(String(x)))throw Error("map_seed 包含无效整数。");const n=BigInt(x);if(n>0xffffffffn)throw Error("map_seed 数值超出范围。");return n;});this.a=((v[0]&0xffffffffn)<<32n)|(v[1]&0xffffffffn);this.b=((v[2]&0xffffffffn)<<32n)|(v[3]&0xffffffffn);this.next();}
+next(){const r=this.a+this.b,hi=Number((r>>32n)&0xffffffffn),lo=Number(r&0xffffffffn),out=2.3283064365386963e-10*hi+2.220446049250313e-16*Math.floor(lo/4096);let x=this.a;this.a=this.b;x=x^((x<<23n)&MASK64);this.b=x^this.b^(x>>18n)^(this.b>>5n);return out;}
+shuffle(a){for(let i=a.length-1;i>=0;i--){const j=Math.floor(this.next()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+}
+function parseSeed(s){s=(s||"").trim();if(!s)return null;try{const v=JSON.parse(s);if(Array.isArray(v))return v;if(v&&Array.isArray(v.map_seed))return v.map_seed;}catch(e){const p=s.replace(/[\[\]()]/g,"").split(/[\s,，]+/).filter(Boolean);if(p.length===4)return p;}throw Error("种子格式不正确，请输入四个整数。");}
+function restore(source,manual){if(!source||!source.levelData)throw Error("JSON 中缺少 levelData。请导入地图模板或完整 online_data.json。");const map=JSON.parse(JSON.stringify(source)),keys=Object.keys(map.levelData).sort((a,b)=>Number(a)-Number(b)),blanks=[];if(!keys.length)throw Error("levelData 为空。");keys.forEach(k=>{if(!Array.isArray(map.levelData[k]))throw Error("levelData["+k+"] 不是数组。");map.levelData[k].forEach(c=>{if(c.type===0||c.type==="0"||c.type==null||c.type==="")blanks.push(c);else c.type=Number(c.type);});});const restored=new Set();if(blanks.length){if(!map.blockTypeData)throw Error("存在隐藏牌，但缺少 blockTypeData。");const seed=manual||(Array.isArray(map.map_seed)?map.map_seed:null);if(!seed)throw Error("存在隐藏牌，但没有 map_seed。");const pool=[];Object.keys(map.blockTypeData).sort((a,b)=>Number(a)-Number(b)).forEach(k=>{const n=Number(map.blockTypeData[k]);if(!Number.isInteger(n)||n<0)throw Error("blockTypeData 数量无效。");for(let i=0;i<n*3;i++)pool.push(Number(k));});if(pool.length!==blanks.length)throw Error("牌型库存为 "+pool.length+" 张，隐藏位置为 "+blanks.length+" 张，模板或种子不匹配。");const rng=new Shuffle(seed);rng.shuffle(pool);pool.reverse();blanks.forEach((c,i)=>{c.type=pool[i];restored.add(String(c.id??(c.layerNum+"-"+c.rolNum+"-"+c.rowNum)));});map.map_seed=seed.map(Number);}keys.forEach(k=>map.levelData[k].forEach(c=>{if(!Number.isFinite(Number(c.type)))throw Error("存在无法识别的牌面类型。");}));return {map,restored};}
+function typeInfo(t){return INFO[t]||["❔","类型 "+t];}
+function layerData(map){return Object.keys(map.levelData).sort((a,b)=>Number(a)-Number(b)).map(k=>{const cards=map.levelData[k].map(c=>({...c,key:String(c.id??(k+"-"+c.rolNum+"-"+c.rowNum)),type:Number(c.type)})),valid=cards.filter(c=>Number.isFinite(Number(c.rolNum))&&Number.isFinite(Number(c.rowNum)));if(!valid.length)throw Error("第 "+k+" 层缺少坐标。");const xs=valid.map(c=>Number(c.rolNum)),ys=valid.map(c=>Number(c.rowNum));return {key:k,cards,minX:Math.min(...xs),minY:Math.min(...ys),width:Math.max(8,Math.max(...xs)-Math.min(...xs)+8),height:Math.max(8,Math.max(...ys)-Math.min(...ys)+8)};});}
+function render(){
+const all=layers.flatMap(l=>l.cards),counts=new Map();all.forEach(c=>counts.set(c.type,(counts.get(c.type)||0)+1));
+$("stats").replaceChildren();[["总牌数",all.length],["层级数",layers.length],["牌型数",counts.size],["本次还原",restored.size]].forEach(([a,b])=>{const d=document.createElement("div");d.className="stat";d.innerHTML="<span>"+a+"</span><b>"+b+"</b>";$("stats").append(d);});
+$("types").replaceChildren();[...counts].sort((a,b)=>a[0]-b[0]).forEach(([t,n])=>{const d=document.createElement("span");d.className="chip";d.textContent=typeInfo(t).join(" ")+" × "+n;$("types").append(d);});
+$("overview").classList.remove("hidden");$("empty").classList.add("hidden");
+const select=$("layer");select.replaceChildren();const opt=document.createElement("option");opt.value="all";opt.textContent="全部层级";select.append(opt);layers.forEach(l=>{const o=document.createElement("option");o.value=String(l.key);o.textContent="第 "+l.key+" 层（"+l.cards.length+" 张）";select.append(o);});select.disabled=false;drawLayers();
+}
+function drawLayers(){const host=$("layers");host.className="layers";host.replaceChildren();const wanted=$("layer").value,shown=wanted==="all"?layers:layers.filter(l=>String(l.key)===wanted);shown.forEach(l=>{const card=document.createElement("article");card.className="layer";const head=document.createElement("div");head.className="layerhead";head.innerHTML="<b>第 "+l.key+" 层</b><span class='muted'>"+l.cards.length+" 张</span>";const board=document.createElement("div");board.className="board";board.style.aspectRatio=l.width+"/"+l.height;l.cards.slice().sort((a,b)=>Number(a.rowNum)-Number(b.rowNum)||Number(a.rolNum)-Number(b.rolNum)).forEach(c=>{const [emoji,name]=typeInfo(c.type),tile=document.createElement("button");tile.className="tile"+(restored.has(c.key)?" restored":"");tile.style.left=((Number(c.rolNum)-l.minX)/l.width*100)+"%";tile.style.top=((Number(c.rowNum)-l.minY)/l.height*100)+"%";tile.style.width=(8/l.width*100)+"%";tile.style.height=(8/l.height*100)+"%";tile.innerHTML="<span class='emoji'></span><small></small>";tile.querySelector(".emoji").textContent=emoji;tile.querySelector("small").textContent=name;tile.title=name+" · 第 "+l.key+" 层 · ("+c.rolNum+","+c.rowNum+")";tile.addEventListener("click",()=>{$("selected").textContent=emoji+" "+name+"｜类型 "+c.type+"｜第 "+l.key+" 层｜坐标 ("+c.rolNum+", "+c.rowNum+")｜"+(restored.has(c.key)?"由 map_seed 还原":"文件中已有牌面");document.querySelectorAll(".tile.selected").forEach(x=>x.classList.remove("selected"));tile.classList.add("selected");});board.append(tile);});card.append(head,board);host.append(card);});}
+function parseMap(){try{if(!inputMap)throw Error("请先选择 JSON 文件，或点击载入示例。");const result=restore(inputMap,parseSeed($("seed").value));currentMap=result.map;restored=result.restored;layers=layerData(currentMap);render();$("json").disabled=false;$("csv").disabled=false;status("解析成功：共 "+layers.reduce((n,l)=>n+l.cards.length,0)+" 张牌、"+layers.length+" 层；还原 "+restored.size+" 张。");}catch(e){currentMap=null;layers=[];$("json").disabled=true;$("csv").disabled=true;status(e.message||String(e),true);}}
+function download(name,text,mime){const a=document.createElement("a"),u=URL.createObjectURL(new Blob([text],{type:mime}));a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500);}
+$("file").addEventListener("change",async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;try{inputMap=JSON.parse(await f.text());$("fileName").textContent=f.name+" · "+(f.size/1024).toFixed(1)+" KB";if(Array.isArray(inputMap.map_seed))$("seed").value=JSON.stringify(inputMap.map_seed);status("文件已读取，点击解析按钮继续。");}catch(err){inputMap=null;status("JSON 读取失败："+err.message,true);}});
+$("parse").addEventListener("click",parseMap);$("layer").addEventListener("change",drawLayers);
+$("demo").addEventListener("click",()=>{const ld={};for(let layer=1;layer<=3;layer++){ld[layer]=[];for(let i=0;i<3;i++)ld[layer].push({id:layer+"-"+i,rolNum:i*8+(layer-1)*2,rowNum:(layer-1)*8,moldType:1,layerNum:layer,type:0});}inputMap={levelKey:"DEMO",map_seed:[1,2,3,4],blockTypeData:{"1":1,"2":1,"3":1},levelData:ld};$("fileName").textContent="内置演示地图";$("seed").value="[1,2,3,4]";parseMap();});
+$("json").addEventListener("click",()=>{if(currentMap)download("sheep-revealed-"+(currentMap.levelKey||"map")+".json",JSON.stringify(currentMap,null,2),"application/json;charset=utf-8");});
+$("csv").addEventListener("click",()=>{if(!currentMap)return;const rows=[["id","layer","type","name","rolNum","rowNum","restored"]];layers.forEach(l=>l.cards.forEach(c=>rows.push([c.key,l.key,c.type,typeInfo(c.type)[1],c.rolNum,c.rowNum,restored.has(c.key)?"yes":"no"])));const csv=rows.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");download("sheep-revealed.csv","\ufeff"+csv,"text/csv;charset=utf-8");});
+</script>
+</body>
+</html>
