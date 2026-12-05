@@ -55,11 +55,18 @@
 
 ## GitHub Pages 部署
 
-仓库已包含自动发布工作流：`.github/workflows/pages.yml`。
+本仓库使用 GitHub Pages 的分支发布方式，不依赖 GitHub Actions 工作流。
 
-首次启用时，在 GitHub 仓库中打开 **Settings → Pages**，将 **Build and deployment → Source** 设置为 **GitHub Actions**。之后推送到 `main` 分支会自动发布。发布成功后，网址为：
+1. 打开仓库 **Settings → Pages**。
+2. 在 **Build and deployment → Source** 选择 **Deploy from a branch**。
+3. Branch 选择 `main`，目录选择 `/(root)`。
+4. 如果页面显示 “Your GitHub Pages site is currently being built from the main branch.”，说明发布源已经保存；当 Branch 与 Folder 没有待更改内容时，**Save 按钮变灰是正常现象**，不需要再次点击。
+5. 等 GitHub Pages 完成构建后，访问：
 
 `https://yang2389472982-lab.github.io/sheep-vision/`
+
+首次构建或后续更新可能需要一点时间。可在仓库首页的 **Deployments** 或 Pages 设置页查看发布状态。
+
 
 ## 许可证与来源
 
