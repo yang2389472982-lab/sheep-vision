@@ -1,0 +1,75 @@
+name: Build SheepCapture Windows EXE
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "windows-exe-build/**"
+      - ".github/workflows/build-sheepcapture-windows.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out this repository
+        uses: actions/checkout@v4
+
+      - name: Check out pinned SheepSolver 1.1.0 source
+        uses: actions/checkout@v4
+        with:
+          repository: NB-Dragon/SheepSolver
+          ref: fce51bb869859289c6443f70637d1b1bca31cb63
+          path: upstream
+
+      - name: Overlay safe capture launcher
+        shell: pwsh
+        run: |
+          Copy-Item windows-exe-build/launcher.py upstream/launcher.py -Force
+          Copy-Item windows-exe-build/capture_safe.py upstream/capture_safe.py -Force
+          Copy-Item windows-exe-build/SheepCapture.spec upstream/SheepCapture.spec -Force
+          Copy-Item windows-exe-build/requirements-build.txt upstream/requirements-build.txt -Force
+          Copy-Item windows-exe-build/ProjectHelper.py upstream/helper/ProjectHelper.py -Force
+          New-Item -ItemType Directory -Force upstream/static/map | Out-Null
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11.9"
+          cache: pip
+          cache-dependency-path: upstream/requirements-build.txt
+
+      - name: Install build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r upstream/requirements-build.txt
+
+      - name: Build single-file EXE
+        working-directory: upstream
+        run: pyinstaller --clean --noconfirm SheepCapture.spec
+
+      - name: Verify packaged EXE
+        working-directory: upstream
+        run: .\dist\SheepCapture.exe --self-test
+
+      - name: Assemble release package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force release | Out-Null
+          Copy-Item upstream/dist/SheepCapture.exe release/SheepCapture.exe
+          Copy-Item windows-exe-build/README_WINDOWS.txt release/使用说明.txt
+          Copy-Item upstream/LICENSE release/LICENSE
+          $hash = (Get-FileHash release/SheepCapture.exe -Algorithm SHA256).Hash
+          Set-Content -Path release/SHA256.txt -Value "SHA256  $hash" -Encoding ascii
+          Compress-Archive -Path release/* -DestinationPath SheepCapture-Windows-x64.zip -Force
+
+      - name: Upload downloadable package
+        uses: actions/upload-artifact@v4
+        with:
+          name: SheepCapture-Windows-x64
+          path: SheepCapture-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30
